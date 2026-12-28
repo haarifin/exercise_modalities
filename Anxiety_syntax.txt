@@ -1,0 +1,569 @@
+# -- Install this for begining
+
+install.packages("netmeta")
+install.packages("metafor")
+install.packages("igraph")
+install.packages("tidyverse")
+install.packages("readxl")
+install.packages("writexl")
+install.packages("flextable")
+install.packages("metadat")
+
+
+library(metadat)
+library(meta)
+library(netmeta)
+library(metafor)
+library(igraph)
+library(tidyverse)
+library(readxl)
+library(writexl)
+library(flextable)
+library(officer)
+
+# Call the datasets
+library(readxl)
+anxiety <- read_excel("~/Documents/PROJECT NMA_PA/Analysis_NMA_PA/Anxiety/anxiety_ce.xlsx")
+View(anxiety)
+
+print(head(anxiety))
+print(nrow(anxiety))
+print(tail(anxiety))
+print(summary(anxiety))
+print(sapply(anxiety, class))
+
+# Sample size and number of studies per intervention
+sample_sizes <- anxiety %>%
+  pivot_longer(
+    cols = c(Treatment, Comparator),
+    names_to = "type",
+    values_to = "treatment"
+  ) %>%
+  pivot_longer(
+    cols = c(N_Treatment, N_Comparator),
+    names_to = "size_type",
+    values_to = "size"
+  ) %>%
+  filter(
+    (type == "Treatment" & size_type == "N_Treatment") |
+      (type == "Comparator" & size_type == "N_Comparator")
+  ) %>%
+  group_by(treatment) %>%
+  summarize(
+    total_sample_size = sum(size, na.rm = TRUE),
+    n_studies = n(),                     # number of studies per intervention
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_sample_size))
+
+# View results
+print(sample_sizes)
+
+
+nma_result <- netmeta(
+  TE = anxiety$Effect_Size,
+  seTE = anxiety$SE,
+  studlab = anxiety$Study_ID,
+  treat1 = anxiety$Treatment,
+  treat2 = anxiety$Comparator,
+  n1 = anxiety$N_Treatment,
+  n2 = anxiety$N_Comparator,
+  data = anxiety,
+  sm = "SMD",
+  reference.group = "Usual Care",
+  prediction = TRUE
+)
+print(nma_result)
+order_forest <- c("Mind-Body", "Mixed", "Flexibility", "Aerobic", "Resistance", "Active Control", "Usual Care")
+png(filename = "/Users/hidayatarifin/Downloads/mcs", height = 1500, width = 2000, res = 300)
+forest(nma_result, order = order_forest)
+dev.off()
+
+# P-Score
+netrank_result <- netrank(nma_result, small.values = 'good') ##IF Negative outcomes, the values should be "bad", if not "good"
+plot(netrank_result, main = "Net Rank Plot")
+
+# Forrest Plot
+forest(
+  nma_result,
+  reference.group = "Usual Care",
+  sortvar = order_forest,
+  xlim = c(-2.0, 2.0),
+  smlab = "Comparison: Physical Activity vs Usual Care\n(Anxiety)",
+  drop.reference.group = TRUE,
+  label.left = "Favours Intervention", 
+  label.right = "Favours Control"
+)
+
+# Network Plot
+treatments <- nma_result$trts
+node_sizes <- sapply(treatments, function(treat) {
+  size <- sample_sizes$total_sample_size[sample_sizes$treatment == treat]
+  if (length(size) == 0) return(0)
+  return(size)
+})
+node_sizes <- as.numeric(node_sizes)
+if (length(node_sizes) != length(treatments)) stop("node_sizes length mismatch")
+if (all(is.na(node_sizes)) || max(node_sizes, na.rm = TRUE) == 0) stop("Invalid node sizes")
+colors <- c("Aerobic" = "#1591EA", "Mixed" = "#1591EA", "Flexibility" = "#1591EA", "Mind-Body" = "#1591EA", "Resistance" = "#1591EA", "Active Control" = "#1591EA", "Usual Care"= "#1591EA")
+node_colors <- sapply(treatments, function(treat) {
+  if (treat %in% names(colors)) return(colors[treat])
+  return("#1591EA")
+})
+netgraph(nma_result,
+         points = TRUE,
+         cex.points = node_sizes / max(node_sizes, na.rm = TRUE) * 17,
+         col.points = node_colors,
+         col = adjustcolor("#1591EA", alpha.f = 0.6),  # soft grey with transparency
+         number.of.studies = FALSE,
+         pch = 19,
+         cex = 1.5,                          # label size
+         offset = 0.08)                       # push labels outward from nodes
+
+#Inconsistency
+inconsistency_check <- decomp.design(nma_result)
+print(inconsistency_check)
+
+# League Forest Plot
+nma_result_split <- netsplit(nma_result)
+print(nma_result_split, show = "all")
+forest(nma_result_split, show = "all")
+
+# Funnel plot
+egger_test <- metabias(nma_result, method.bias = "Egger", order = order_forest)
+print(egger_test)
+funnel(nma_result, order = order_forest, method.bias = "linreg")
+
+# League Table
+league_table <- netleague(nma_result, seq = order_forest, digits = 2, bracket = "(", separator = " to")
+print(league_table)
+
+# Summary of the network meta-analysis
+summary_nma <- summary(nma_result)
+print(summary_nma)
+
+
+
+
+
+# 4 WEEKS POSTTEST #############################################################
+################################################################################
+################################################################################
+################################################################################
+
+library(metadat)
+library(meta)
+library(netmeta)
+library(metafor)
+library(igraph)
+library(tidyverse)
+library(readxl)
+library(writexl)
+library(flextable)
+library(officer)
+
+# Call the datasets
+library(readxl)
+anxiety <- read_excel("~/Documents/PROJECT NMA_PA/Analysis_NMA_PA/1. Short terms/anxiety/anxiety.xlsx")
+View(anxiety)
+
+print(head(anxiety))
+print(nrow(anxiety))
+print(tail(anxiety))
+print(summary(anxiety))
+print(sapply(anxiety, class))
+
+# Sample size and number of studies per intervention
+sample_sizes <- anxiety %>%
+  pivot_longer(
+    cols = c(Treatment, Comparator),
+    names_to = "type",
+    values_to = "treatment"
+  ) %>%
+  pivot_longer(
+    cols = c(N_Treatment, N_Comparator),
+    names_to = "size_type",
+    values_to = "size"
+  ) %>%
+  filter(
+    (type == "Treatment" & size_type == "N_Treatment") |
+      (type == "Comparator" & size_type == "N_Comparator")
+  ) %>%
+  group_by(treatment) %>%
+  summarize(
+    total_sample_size = sum(size, na.rm = TRUE),
+    n_studies = n(),                     # number of studies per intervention
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_sample_size))
+
+# View results
+print(sample_sizes)
+
+
+nma_result <- netmeta(
+  TE = anxiety$Effect_Size,
+  seTE = anxiety$SE,
+  studlab = anxiety$Study_ID,
+  treat1 = anxiety$Treatment,
+  treat2 = anxiety$Comparator,
+  n1 = anxiety$N_Treatment,
+  n2 = anxiety$N_Comparator,
+  data = anxiety,
+  sm = "SMD",
+  reference.group = "Usual Care",
+  prediction = TRUE
+)
+print(nma_result)
+order_forest <- c("Aerobic" , "Mind-Body", "Mixed", "Resistance", "Active Control", "Usual Care")
+png(filename = "/Users/hidayatarifin/Downloads/mcs", height = 1500, width = 2000, res = 300)
+forest(nma_result, order = order_forest)
+dev.off()
+
+# P-Score
+netrank_result <- netrank(nma_result, small.values = 'good') ##IF Negative outcomes, the values should be "bad", if not "good"
+plot(netrank_result, main = "Net Rank Plot")
+
+# Forrest Plot
+forest(
+  nma_result,
+  reference.group = "Usual Care",
+  sortvar = order_forest,
+  xlim = c(-4.0, 4.0),
+  smlab = "Comparison: Physical Activity vs Usual Care\n(Anxiety)",
+  drop.reference.group = TRUE,
+  label.left = "Favours Intervention", 
+  label.right = "Favours Control"
+)
+
+# Network Plot
+treatments <- nma_result$trts
+node_sizes <- sapply(treatments, function(treat) {
+  size <- sample_sizes$total_sample_size[sample_sizes$treatment == treat]
+  if (length(size) == 0) return(0)
+  return(size)
+})
+node_sizes <- as.numeric(node_sizes)
+if (length(node_sizes) != length(treatments)) stop("node_sizes length mismatch")
+if (all(is.na(node_sizes)) || max(node_sizes, na.rm = TRUE) == 0) stop("Invalid node sizes")
+colors <- c("Aerobic" = "#1591EA", "Mixed" = "#1591EA", "Mind-Body" = "#1591EA", "Resistance" = "#1591EA", "Active Control" = "#1591EA", "Usual Care"= "#1591EA")
+node_colors <- sapply(treatments, function(treat) {
+  if (treat %in% names(colors)) return(colors[treat])
+  return("#1591EA")
+})
+netgraph(nma_result,
+         points = TRUE,
+         cex.points = node_sizes / max(node_sizes, na.rm = TRUE) * 17,
+         col.points = node_colors,
+         col = adjustcolor("#1591EA", alpha.f = 0.6),  # soft grey with transparency
+         number.of.studies = FALSE,
+         pch = 19,
+         cex = 1.5,                          # label size
+         offset = 0.08)                       # push labels outward from nodes
+
+#Inconsistency
+inconsistency_check <- decomp.design(nma_result)
+print(inconsistency_check)
+
+# League Forest Plot
+nma_result_split <- netsplit(nma_result)
+print(nma_result_split, show = "all")
+forest(nma_result_split, show = "all")
+
+# Funnel plot
+egger_test <- metabias(nma_result, method.bias = "Egger", order = order_forest)
+print(egger_test)
+funnel(nma_result, order = order_forest, method.bias = "linreg")
+
+# League Table
+league_table <- netleague(nma_result, seq = order_forest, digits = 2, bracket = "(", separator = " to")
+print(league_table)
+
+# Summary of the network meta-analysis
+summary_nma <- summary(nma_result)
+print(summary_nma)
+
+
+
+# 12 WEEKS POSTTEST #############################################################
+################################################################################
+################################################################################
+################################################################################
+
+library(metadat)
+library(meta)
+library(netmeta)
+library(metafor)
+library(igraph)
+library(tidyverse)
+library(readxl)
+library(writexl)
+library(flextable)
+library(officer)
+
+# Call the datasets
+library(readxl)
+anxiety <- read_excel("~/Documents/PROJECT NMA_PA/Analysis_NMA_PA/2. Midterms/anxiety/anxiety.xlsx")
+View(anxiety)
+
+print(head(anxiety))
+print(nrow(anxiety))
+print(tail(anxiety))
+print(summary(anxiety))
+print(sapply(anxiety, class))
+
+# Sample size and number of studies per intervention
+sample_sizes <- anxiety %>%
+  pivot_longer(
+    cols = c(Treatment, Comparator),
+    names_to = "type",
+    values_to = "treatment"
+  ) %>%
+  pivot_longer(
+    cols = c(N_Treatment, N_Comparator),
+    names_to = "size_type",
+    values_to = "size"
+  ) %>%
+  filter(
+    (type == "Treatment" & size_type == "N_Treatment") |
+      (type == "Comparator" & size_type == "N_Comparator")
+  ) %>%
+  group_by(treatment) %>%
+  summarize(
+    total_sample_size = sum(size, na.rm = TRUE),
+    n_studies = n(),                     # number of studies per intervention
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_sample_size))
+
+# View results
+print(sample_sizes)
+
+
+nma_result <- netmeta(
+  TE = anxiety$Effect_Size,
+  seTE = anxiety$SE,
+  studlab = anxiety$Study_ID,
+  treat1 = anxiety$Treatment,
+  treat2 = anxiety$Comparator,
+  n1 = anxiety$N_Treatment,
+  n2 = anxiety$N_Comparator,
+  data = anxiety,
+  sm = "SMD",
+  reference.group = "Usual Care",
+  prediction = TRUE
+)
+print(nma_result)
+order_forest <- c("Mixed", "Mind-Body", "Aerobic" ,  "Flexibility", "Resistance", "Usual Care" , "Active Control")
+png(filename = "/Users/hidayatarifin/Downloads/mcs", height = 1500, width = 2000, res = 300)
+forest(nma_result, order = order_forest)
+dev.off()
+
+# P-Score
+netrank_result <- netrank(nma_result, small.values = 'good') ##IF Negative outcomes, the values should be "bad", if not "good"
+plot(netrank_result, main = "Net Rank Plot")
+
+# Forrest Plot
+forest(
+  nma_result,
+  reference.group = "Usual Care",
+  sortvar = order_forest,
+  xlim = c(-2.0, 2.0),
+  smlab = "Comparison: Physical Activity vs Usual Care\n(Anxiety)",
+  drop.reference.group = TRUE,
+  label.left = "Favours Intervention", 
+  label.right = "Favours Control"
+)
+
+# Network Plot
+treatments <- nma_result$trts
+node_sizes <- sapply(treatments, function(treat) {
+  size <- sample_sizes$total_sample_size[sample_sizes$treatment == treat]
+  if (length(size) == 0) return(0)
+  return(size)
+})
+node_sizes <- as.numeric(node_sizes)
+if (length(node_sizes) != length(treatments)) stop("node_sizes length mismatch")
+if (all(is.na(node_sizes)) || max(node_sizes, na.rm = TRUE) == 0) stop("Invalid node sizes")
+colors <- c("Aerobic" = "#1591EA", "Mixed" = "#1591EA", "Flexibility" = "#1591EA", "Mind-Body" = "#1591EA", "Resistance" = "#1591EA", "Active Control" = "#1591EA", "Usual Care"= "#1591EA")
+node_colors <- sapply(treatments, function(treat) {
+  if (treat %in% names(colors)) return(colors[treat])
+  return("#1591EA")
+})
+netgraph(nma_result,
+         points = TRUE,
+         cex.points = node_sizes / max(node_sizes, na.rm = TRUE) * 17,
+         col.points = node_colors,
+         col = adjustcolor("#1591EA", alpha.f = 0.6),  # soft grey with transparency
+         number.of.studies = FALSE,
+         pch = 19,
+         cex = 1.5,                          # label size
+         offset = 0.08)                       # push labels outward from nodes
+
+#Inconsistency
+inconsistency_check <- decomp.design(nma_result)
+print(inconsistency_check)
+
+# League Forest Plot
+nma_result_split <- netsplit(nma_result)
+print(nma_result_split, show = "all")
+forest(nma_result_split, show = "all")
+
+# Funnel plot
+egger_test <- metabias(nma_result, method.bias = "Egger", order = order_forest)
+print(egger_test)
+funnel(nma_result, order = order_forest, method.bias = "linreg")
+
+# League Table
+league_table <- netleague(nma_result, seq = order_forest, digits = 2, bracket = "(", separator = " to")
+print(league_table)
+
+# Summary of the network meta-analysis
+summary_nma <- summary(nma_result)
+print(summary_nma)
+
+
+
+
+
+
+
+
+
+
+# 24 WEEKS POSTTEST #############################################################
+################################################################################
+################################################################################
+################################################################################
+
+library(metadat)
+library(meta)
+library(netmeta)
+library(metafor)
+library(igraph)
+library(tidyverse)
+library(readxl)
+library(writexl)
+library(flextable)
+library(officer)
+
+# Call the datasets
+library(readxl)
+anxiety <- read_excel("~/Documents/PROJECT NMA_PA/Analysis_NMA_PA/3. Long terms/anxiety/anxiety.xlsx")
+View(anxiety)
+
+print(head(anxiety))
+print(nrow(anxiety))
+print(tail(anxiety))
+print(summary(anxiety))
+print(sapply(anxiety, class))
+
+# Sample size and number of studies per intervention
+sample_sizes <- anxiety %>%
+  pivot_longer(
+    cols = c(Treatment, Comparator),
+    names_to = "type",
+    values_to = "treatment"
+  ) %>%
+  pivot_longer(
+    cols = c(N_Treatment, N_Comparator),
+    names_to = "size_type",
+    values_to = "size"
+  ) %>%
+  filter(
+    (type == "Treatment" & size_type == "N_Treatment") |
+      (type == "Comparator" & size_type == "N_Comparator")
+  ) %>%
+  group_by(treatment) %>%
+  summarize(
+    total_sample_size = sum(size, na.rm = TRUE),
+    n_studies = n(),                     # number of studies per intervention
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_sample_size))
+
+# View results
+print(sample_sizes)
+
+
+nma_result <- netmeta(
+  TE = anxiety$Effect_Size,
+  seTE = anxiety$SE,
+  studlab = anxiety$Study_ID,
+  treat1 = anxiety$Treatment,
+  treat2 = anxiety$Comparator,
+  n1 = anxiety$N_Treatment,
+  n2 = anxiety$N_Comparator,
+  data = anxiety,
+  sm = "SMD",
+  reference.group = "Usual Care",
+  prediction = TRUE
+)
+print(nma_result)
+order_forest <- c("Mixed", "Aerobic" ,  "Resistance", "Active Control", "Usual Care")
+png(filename = "/Users/hidayatarifin/Downloads/mcs", height = 1500, width = 2000, res = 300)
+forest(nma_result, order = order_forest)
+dev.off()
+
+# P-Score
+netrank_result <- netrank(nma_result, small.values = 'good') ##IF Negative outcomes, the values should be "bad", if not "good"
+plot(netrank_result, main = "Net Rank Plot")
+
+# Forrest Plot
+forest(
+  nma_result,
+  reference.group = "Usual Care",
+  sortvar = order_forest,
+  xlim = c(-2.0, 2.0),
+  smlab = "Comparison: Physical Activity vs Usual Care\n(Anxiety)",
+  drop.reference.group = TRUE,
+  label.left = "Favours Intervention", 
+  label.right = "Favours Control"
+)
+
+# Network Plot
+treatments <- nma_result$trts
+node_sizes <- sapply(treatments, function(treat) {
+  size <- sample_sizes$total_sample_size[sample_sizes$treatment == treat]
+  if (length(size) == 0) return(0)
+  return(size)
+})
+node_sizes <- as.numeric(node_sizes)
+if (length(node_sizes) != length(treatments)) stop("node_sizes length mismatch")
+if (all(is.na(node_sizes)) || max(node_sizes, na.rm = TRUE) == 0) stop("Invalid node sizes")
+colors <- c("Aerobic" = "#1591EA", "Mixed" = "#1591EA", "Resistance" = "#1591EA", "Active Control" = "#1591EA", "Usual Care"= "#1591EA")
+node_colors <- sapply(treatments, function(treat) {
+  if (treat %in% names(colors)) return(colors[treat])
+  return("#1591EA")
+})
+netgraph(nma_result,
+         points = TRUE,
+         cex.points = node_sizes / max(node_sizes, na.rm = TRUE) * 17,
+         col.points = node_colors,
+         col = adjustcolor("#1591EA", alpha.f = 0.6),  # soft grey with transparency
+         number.of.studies = FALSE,
+         pch = 19,
+         cex = 1.5,                          # label size
+         offset = 0.08)                       # push labels outward from nodes
+
+#Inconsistency
+inconsistency_check <- decomp.design(nma_result)
+print(inconsistency_check)
+
+# League Forest Plot
+nma_result_split <- netsplit(nma_result)
+print(nma_result_split, show = "all")
+forest(nma_result_split, show = "all")
+
+# Funnel plot
+egger_test <- metabias(nma_result, method.bias = "Egger", order = order_forest)
+print(egger_test)
+funnel(nma_result, order = order_forest, method.bias = "linreg")
+
+# League Table
+league_table <- netleague(nma_result, seq = order_forest, digits = 2, bracket = "(", separator = " to")
+print(league_table)
+
+# Summary of the network meta-analysis
+summary_nma <- summary(nma_result)
+print(summary_nma)
